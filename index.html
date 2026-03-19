@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IR 일정관리</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; background: #EAF3FB; min-height: 100vh; }
+
+  /* ── Layout ── */
+  .container { max-width: 1100px; margin: 0 auto; padding: 32px 16px; }
+
+  /* ── Header ── */
+  .app-header { text-align: center; margin-bottom: 32px; }
+  .app-header h1 { font-size: 2rem; font-weight: 700; color: #1a2e4a; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .app-header p { color: #6b7a8d; margin-top: 6px; font-size: 0.95rem; }
+
+  /* ── Card ── */
+  .card { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); margin-bottom: 24px; }
+
+  /* ── Input section ── */
+  .input-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .input-group { flex: 1; min-width: 220px; }
+  .input-group label { font-size: 0.85rem; font-weight: 600; color: #4a5568; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .date-input { width: 100%; padding: 12px 16px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem; color: #1a2e4a; outline: none; transition: border 0.2s; }
+  .date-input:focus { border-color: #3B82F6; }
+  .btn { padding: 12px 20px; border: none; border-radius: 10px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+  .btn-outline { background: #fff; border: 2px solid #3B82F6; color: #3B82F6; }
+  .btn-outline:hover { background: #EBF5FF; }
+  .btn-primary { background: #1a4db3; color: #fff; }
+  .btn-primary:hover { background: #1340a0; }
+  .btn-secondary { background: #3B82F6; color: #fff; font-size: 0.85rem; padding: 10px 16px; }
+  .btn-secondary:hover { background: #2563EB; }
+  .btn-danger { background: #fff; border: 1px solid #e74c3c; color: #e74c3c; font-size: 0.8rem; padding: 4px 10px; border-radius: 6px; }
+  .btn-danger:hover { background: #fef2f2; }
+  .btn-sm { font-size: 0.8rem; padding: 6px 12px; }
+
+  /* ── Schedule table ── */
+  .schedule-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+  .schedule-title { font-size: 1.05rem; font-weight: 700; color: #1a2e4a; display: flex; align-items: center; gap: 8px; }
+  .dday-badge { color: #e74c3c; font-weight: 700; }
+  .header-actions { display: flex; gap: 8px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th { text-align: left; padding: 8px 12px; font-size: 0.82rem; color: #8896a7; font-weight: 600; border-bottom: 1px solid #f0f4f8; }
+  tbody tr { border-bottom: 1px solid #f7f9fc; transition: background 0.15s; }
+  tbody tr:hover { background: #f7f9fc; }
+  tbody tr.dday-row { background: #fff5f5; }
+  tbody tr.dday-row:hover { background: #fee; }
+  td { padding: 10px 12px; font-size: 0.88rem; vertical-align: middle; }
+
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; color: #fff; }
+  .badge-dday-ref { background: #e74c3c; }
+  .badge-dday-near { background: #f39c12; }
+  .badge-normal { background: #5B9BD5; }
+  .badge-dday-label { background: #ffb3b3; color: #c0392b; }
+
+  .cat-badge { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; }
+
+  .task-text { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+  /* ── Category colors ── */
+  .cat-email    { background: #E8F4FD; color: #2980b9; }
+  .cat-prep     { background: #EBF5FB; color: #1a6fa8; }
+  .cat-report   { background: #F3E8FD; color: #7d3c98; }
+  .cat-final    { background: #FEF9E7; color: #b7770d; }
+  .cat-dday     { background: #FDEBD0; color: #c0392b; }
+
+  .dot-email    { background: #5BB8F5; }
+  .dot-prep     { background: #3B82F6; }
+  .dot-report   { background: #9B59B6; }
+  .dot-final    { background: #F39C12; }
+  .dot-dday     { background: #E74C3C; }
+
+  /* ── Calendar ── */
+  .cal-section { margin-bottom: 24px; }
+  .cal-section-title { font-size: 1.05rem; font-weight: 700; color: #1a2e4a; display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+  .cal-month { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+  .cal-month-header { background: #2B7BE0; color: #fff; text-align: center; padding: 12px; font-weight: 700; font-size: 1rem; }
+  .cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); background: #f7f9fc; }
+  .cal-dow span { text-align: center; padding: 8px 0; font-size: 0.78rem; font-weight: 600; color: #8896a7; }
+  .cal-dow span:first-child { color: #e74c3c; }
+  .cal-dow span:last-child { color: #3B82F6; }
+  .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .cal-day { min-height: 72px; padding: 4px; border: 1px solid #f0f4f8; position: relative; }
+  .cal-day.empty { background: #fafbfc; }
+  .cal-day.today { background: #EBF5FF; }
+  .cal-day-num { font-size: 0.8rem; font-weight: 600; color: #4a5568; margin-bottom: 2px; }
+  .cal-day.sunday .cal-day-num { color: #e74c3c; }
+  .cal-day.saturday .cal-day-num { color: #3B82F6; }
+  .cal-event { font-size: 0.68rem; border-radius: 4px; padding: 2px 5px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; color: #fff; }
+  .cal-event.ev-email  { background: #5BB8F5; }
+  .cal-event.ev-prep   { background: #3B82F6; }
+  .cal-event.ev-report { background: #9B59B6; }
+  .cal-event.ev-final  { background: #F39C12; }
+  .cal-event.ev-dday   { background: #E74C3C; }
+
+  .cal-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; padding: 12px 16px; background: #fff; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,0.05); }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #4a5568; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* ── Edit modal ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal { background: #fff; border-radius: 16px; width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 40px rgba(0,0,0,0.18); }
+  .modal-header { padding: 20px 24px 0; display: flex; justify-content: space-between; align-items: center; }
+  .modal-header h2 { font-size: 1.1rem; font-weight: 700; color: #1a2e4a; }
+  .modal-close { background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #8896a7; line-height: 1; }
+  .modal-body { padding: 16px 24px 24px; }
+  .modal-hint { font-size: 0.82rem; color: #8896a7; margin-bottom: 14px; }
+
+  .task-edit-row { display: grid; grid-template-columns: 80px 110px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .task-edit-row input, .task-edit-row select { padding: 7px 10px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 0.85rem; outline: none; width: 100%; }
+  .task-edit-row input:focus, .task-edit-row select:focus { border-color: #3B82F6; }
+  .task-edit-header { display: grid; grid-template-columns: 80px 110px 1fr auto; gap: 8px; margin-bottom: 6px; }
+  .task-edit-header span { font-size: 0.78rem; font-weight: 600; color: #8896a7; padding: 0 4px; }
+
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; border-top: 1px solid #f0f4f8; padding-top: 16px; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: #EAF3FB; border-radius: 10px; padding: 4px; width: fit-content; }
+  .tab-btn { padding: 8px 20px; border: none; border-radius: 7px; background: transparent; font-size: 0.9rem; font-weight: 600; color: #6b7a8d; cursor: pointer; transition: all 0.2s; }
+  .tab-btn.active { background: #fff; color: #1a4db3; box-shadow: 0 1px 6px rgba(0,0,0,0.1); }
+
+  /* ── Multiple sessions ── */
+  .sessions-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .session-chip { padding: 6px 14px; border-radius: 20px; border: 2px solid #e2e8f0; background: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.2s; color: #4a5568; display: flex; align-items: center; gap: 6px; }
+  .session-chip.active { border-color: #3B82F6; background: #EBF5FF; color: #1a4db3; }
+  .session-chip .chip-close { font-size: 0.9rem; color: #aaa; line-height: 1; }
+  .session-chip .chip-close:hover { color: #e74c3c; }
+
+  /* ── Toast ── */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #1a2e4a; color: #fff; padding: 12px 20px; border-radius: 10px; font-size: 0.88rem; z-index: 200; opacity: 0; transform: translateY(10px); transition: all 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .task-edit-row { grid-template-columns: 60px 90px 1fr auto; }
+    .input-row { flex-direction: column; }
+    .btn-primary, .btn-outline { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="app-header">
+    <h1>📊 IR 일정관리</h1>
+    <p>실적발표일을 입력하면 자동으로 일정을 생성합니다</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('schedule')">📋 일정 관리</button>
+    <button class="tab-btn" onclick="switchTab('calendar')">📅 월별 캘린더</button>
+  </div>
+
+  <!-- ========= SCHEDULE TAB ========= -->
+  <div id="tab-schedule">
+
+    <!-- Input card -->
+    <div class="card">
+      <div class="input-group" style="margin-bottom:12px;">
+        <label>📅 실적발표일 (D-Day)</label>
+      </div>
+
+      <!-- Multiple sessions -->
+      <div class="sessions-list" id="sessionChips"></div>
+
+      <div class="input-row">
+        <div class="input-group">
+          <input type="date" class="date-input" id="ddayInput">
+        </div>
+        <button class="btn btn-outline" onclick="addSession()">+ 일정 추가</button>
+        <button class="btn btn-outline" onclick="openEditModal()">✏️ 업무 편집</button>
+        <button class="btn btn-primary" onclick="generateSchedule()">일정 생성 →</button>
+      </div>
+    </div>
+
+    <!-- Schedule table -->
+    <div class="card" id="scheduleCard" style="display:none">
+      <div class="schedule-header">
+        <div class="schedule-title">
+          📅 준비 일정
+          <span class="dday-badge" id="ddayDisplay"></span>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary btn-sm" onclick="downloadICS()">📥 ICS 다운로드</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>기준</th>
+            <th>날짜</th>
+            <th>카테고리</th>
+            <th>업무</th>
+          </tr>
+        </thead>
+        <tbody id="scheduleBody"></tbody>
+      </table>
+    </div>
+
+  </div><!-- /tab-schedule -->
+
+  <!-- ========= CALENDAR TAB ========= -->
+  <div id="tab-calendar" style="display:none">
+    <div class="card">
+      <div class="cal-section-title">📅 월별 캘린더</div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#E74C3C"></span> 실적발표</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#5BB8F5"></span> 이메일</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#3B82F6"></span> 사전준비</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#9B59B6"></span> 보고</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#F39C12"></span> 최종</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal" style="display:none" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>✏️ 업무 편집</h2>
+      <button class="modal-close" onclick="closeEditModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-hint">D-Day 기준으로 며칠 전(-) 또는 당일(0) 업무를 설정합니다.</p>
+      <div class="task-edit-header">
+        <span>D-Day 기준</span><span>카테고리</span><span>업무명</span><span></span>
+      </div>
+      <div id="taskEditList"></div>
+      <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="addTaskRow()">+ 업무 추가</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="resetTasks()">기본값 초기화</button>
+      <button class="btn btn-primary" onclick="saveTasks()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Default tasks ──
+const DEFAULT_TASKS = [
+  { offset: -30, category: '이메일',  task: '업무연락 - 실적발표 협조 요청 메일' },
+  { offset: -24, category: '사전준비', task: 'QBR 다녀오기' },
+  { offset: -21, category: '이메일',  task: '부서별 Reminder 이메일 보내기' },
+  { offset: -14, category: '보고',    task: 'SMN 스토리라인 보고' },
+  { offset: -13, category: '보고',    task: 'CFO 스토리라인 보고' },
+  { offset:  -3, category: '사전준비', task: '이사회 자료 요청' },
+  { offset:  -2, category: '최종',    task: 'SMN 최종 Feedback' },
+  { offset:  -2, category: '최종',    task: 'CFO 최종 보고' },
+  { offset:   0, category: 'D-Day',  task: 'IR큐더스 오전 시뮬레이션' },
+  { offset:   0, category: 'D-Day',  task: '실적발표' },
+];
+
+const CATEGORIES = ['이메일', '사전준비', '보고', '최종', 'D-Day'];
+
+// ── State ──
+let tasks = JSON.parse(localStorage.getItem('irTasks') || 'null') || DEFAULT_TASKS.map(t => ({...t}));
+let sessions = JSON.parse(localStorage.getItem('irSessions') || '[]'); // [{date, label}]
+let activeSession = null; // index into sessions
+
+// ── Tab switching ──
+function switchTab(tab) {
+  document.getElementById('tab-schedule').style.display = tab === 'schedule' ? '' : 'none';
+  document.getElementById('tab-calendar').style.display  = tab === 'calendar'  ? '' : 'none';
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', (i===0 && tab==='schedule') || (i===1 && tab==='calendar'));
+  });
+  if (tab === 'calendar') renderCalendar();
+}
+
+// ── Sessions ──
+function renderSessionChips() {
+  const el = document.getElementById('sessionChips');
+  if (sessions.length === 0) { el.innerHTML = ''; return; }
+  el.innerHTML = sessions.map((s,i) => `
+    <div class="session-chip ${i===activeSession?'active':''}" onclick="selectSession(${i})">
+      ${s.label || s.date}
+      <span class="chip-close" onclick="removeSession(event,${i})">×</span>
+    </div>
+  `).join('');
+}
+
+function selectSession(i) {
+  activeSession = i;
+  document.getElementById('ddayInput').value = sessions[i].date;
+  renderSessionChips();
+  generateSchedule();
+}
+
+function addSession() {
+  const date = document.getElementById('ddayInput').value;
+  if (!date) { showToast('날짜를 입력해주세요.'); return; }
+  const label = prompt('이 일정의 이름을 입력하세요 (예: 4Q25 실적발표)', formatDate(date) + ' 실적발표');
+  if (label === null) return;
+  sessions.push({ date, label: label || formatDate(date) + ' 실적발표' });
+  activeSession = sessions.length - 1;
+  saveState();
+  renderSessionChips();
+  generateSchedule();
+}
+
+function removeSession(e, i) {
+  e.stopPropagation();
+  sessions.splice(i, 1);
+  if (activeSession >= sessions.length) activeSession = sessions.length - 1;
+  saveState();
+  renderSessionChips();
+  if (sessions.length === 0) {
+    document.getElementById('scheduleCard').style.display = 'none';
+  } else {
+    selectSession(activeSession);
+  }
+}
+
+// ── Schedule generation ──
+function generateSchedule() {
+  const dateStr = document.getElementById('ddayInput').value;
+  if (!dateStr) { showToast('날짜를 입력해주세요.'); return; }
+
+  const dday = new Date(dateStr);
+  if (isNaN(dday)) { showToast('올바른 날짜를 입력해주세요.'); return; }
+
+  const card = document.getElementById('scheduleCard');
+  const body = document.getElementById('scheduleBody');
+  const display = document.getElementById('ddayDisplay');
+
+  display.textContent = `D-Day: ${formatFull(dday)}`;
+  card.style.display = '';
+
+  const sorted = [...tasks].sort((a,b) => a.offset - b.offset);
+  body.innerHTML = sorted.map(t => {
+    const d = addDays(dday, t.offset);
+    const isDDay = t.offset === 0;
+    const isNear = t.offset >= -3 && t.offset < 0;
+    const dLabel = t.offset === 0 ? 'D-Day' : `D${t.offset}`;
+    const badgeCls = isDDay ? 'badge-dday-ref' : (isNear ? 'badge-dday-near' : 'badge-normal');
+    const catCls = catClass(t.category);
+    const dotCls = dotClass(t.category);
+    const rowCls = isDDay && t.task === '실적발표' ? 'dday-row' : '';
+    return `<tr class="${rowCls}">
+      <td><span class="badge ${badgeCls}">${dLabel}</span></td>
+      <td style="color:${isDDay&&t.task==='실적발표'?'#e74c3c':'inherit'};font-weight:${isDDay&&t.task==='실적발표'?700:400}">${formatFull(d)}</td>
+      <td><span class="cat-badge ${catCls}">${t.category}</span></td>
+      <td class="task-text"><span class="dot ${dotCls}"></span>${t.task==='실적발표'?'🔥 실적발표':t.task}</td>
+    </tr>`;
+  }).join('');
+
+  renderCalendar();
+}
+
+// ── Category helpers ──
+function catClass(c) {
+  return { '이메일':'cat-email', '사전준비':'cat-prep', '보고':'cat-report', '최종':'cat-final', 'D-Day':'cat-dday' }[c] || 'cat-prep';
+}
+function dotClass(c) {
+  return { '이메일':'dot-email', '사전준비':'dot-prep', '보고':'dot-report', '최종':'dot-final', 'D-Day':'dot-dday' }[c] || 'dot-prep';
+}
+function evClass(c) {
+  return { '이메일':'ev-email', '사전준비':'ev-prep', '보고':'ev-report', '최종':'ev-final', 'D-Day':'ev-dday' }[c] || 'ev-prep';
+}
+
+// ── Calendar rendering ──
+function renderCalendar() {
+  const dateStr = document.getElementById('ddayInput').value;
+  if (!dateStr) return;
+  const dday = new Date(dateStr);
+
+  // Collect all event dates
+  const eventMap = {}; // "YYYY-MM-DD" -> [{task, category}]
+  tasks.forEach(t => {
+    const d = addDays(dday, t.offset);
+    const key = toKey(d);
+    if (!eventMap[key]) eventMap[key] = [];
+    eventMap[key].push(t);
+  });
+
+  // Determine month range
+  const offsets = tasks.map(t => t.offset);
+  const minOff = Math.min(...offsets);
+  const maxOff = Math.max(...offsets);
+  const startDate = addDays(dday, minOff);
+  const endDate = addDays(dday, maxOff);
+
+  const months = [];
+  let cur = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+  const endMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+  while (cur <= endMonth) {
+    months.push(new Date(cur));
+    cur.setMonth(cur.getMonth() + 1);
+  }
+
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = months.map(m => renderMonth(m, eventMap)).join('');
+}
+
+function renderMonth(monthDate, eventMap) {
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  const firstDay = new Date(year, month, 1).getDay(); // 0=Sun
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+
+  const DOWS = ['일','월','화','수','목','금','토'];
+
+  let cells = '';
+  for (let i = 0; i < firstDay; i++) cells += `<div class="cal-day empty"></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const date = new Date(year, month, d);
+    const key = toKey(date);
+    const dow = date.getDay();
+    const isToday = date.getTime() === today.getTime();
+    const cls = ['cal-day', dow===0?'sunday':dow===6?'saturday':'', isToday?'today':''].filter(Boolean).join(' ');
+    const events = (eventMap[key] || []).map(t =>
+      `<div class="cal-event ${evClass(t.category)}" title="${t.task}">${t.task.length>8?t.task.slice(0,8)+'…':t.task}</div>`
+    ).join('');
+    cells += `<div class="${cls}"><div class="cal-day-num">${d}</div>${events}</div>`;
+  }
+
+  return `<div class="cal-month">
+    <div class="cal-month-header">${year}년 ${month+1}월</div>
+    <div class="cal-dow">${DOWS.map(d=>`<span>${d}</span>`).join('')}</div>
+    <div class="cal-days">${cells}</div>
+  </div>`;
+}
+
+// ── Edit modal ──
+let editTasks = [];
+
+function openEditModal() {
+  editTasks = tasks.map(t => ({...t}));
+  renderTaskEditList();
+  document.getElementById('editModal').style.display = 'flex';
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').style.display = 'none';
+}
+
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('editModal')) closeEditModal();
+}
+
+function renderTaskEditList() {
+  const list = document.getElementById('taskEditList');
+  list.innerHTML = editTasks.map((t,i) => `
+    <div class="task-edit-row">
+      <input type="number" value="${t.offset}" onchange="editTasks[${i}].offset=parseInt(this.value)||0" placeholder="예: -14">
+      <select onchange="editTasks[${i}].category=this.value">
+        ${CATEGORIES.map(c=>`<option value="${c}" ${c===t.category?'selected':''}>${c}</option>`).join('')}
+      </select>
+      <input type="text" value="${t.task}" onchange="editTasks[${i}].task=this.value" placeholder="업무명">
+      <button class="btn btn-danger" onclick="removeTaskRow(${i})">삭제</button>
+    </div>
+  `).join('');
+}
+
+function addTaskRow() {
+  editTasks.push({ offset: 0, category: '사전준비', task: '' });
+  renderTaskEditList();
+}
+
+function removeTaskRow(i) {
+  editTasks.splice(i, 1);
+  renderTaskEditList();
+}
+
+function saveTasks() {
+  tasks = editTasks.filter(t => t.task.trim()).map(t => ({...t}));
+  saveState();
+  closeEditModal();
+  showToast('업무 목록이 저장되었습니다.');
+  const dateStr = document.getElementById('ddayInput').value;
+  if (dateStr) generateSchedule();
+}
+
+function resetTasks() {
+  if (!confirm('기본 업무 목록으로 초기화할까요?')) return;
+  tasks = DEFAULT_TASKS.map(t => ({...t}));
+  editTasks = tasks.map(t => ({...t}));
+  saveState();
+  renderTaskEditList();
+  showToast('기본값으로 초기화되었습니다.');
+}
+
+// ── ICS export ──
+function downloadICS() {
+  const dateStr = document.getElementById('ddayInput').value;
+  if (!dateStr) return;
+  const dday = new Date(dateStr);
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//IR Calendar//KR',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+  ];
+
+  tasks.forEach(t => {
+    const d = addDays(dday, t.offset);
+    const stamp = icsDate(d);
+    lines.push('BEGIN:VEVENT');
+    lines.push(`DTSTART;VALUE=DATE:${stamp}`);
+    lines.push(`DTEND;VALUE=DATE:${stamp}`);
+    lines.push(`SUMMARY:[IR] ${t.task}`);
+    lines.push(`DESCRIPTION:카테고리: ${t.category}\\n기준: D${t.offset===0?'-Day':t.offset}`);
+    lines.push(`UID:ir-${stamp}-${Math.random().toString(36).slice(2)}@ircal`);
+    lines.push('END:VEVENT');
+  });
+
+  lines.push('END:VCALENDAR');
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = `IR_일정_${dateStr}.ics`; a.click();
+  URL.revokeObjectURL(url);
+  showToast('ICS 파일이 다운로드되었습니다.');
+}
+
+// ── Utilities ──
+function addDays(date, days) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function formatDate(str) {
+  const d = new Date(str);
+  return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
+}
+
+const KO_DOW = ['일','월','화','수','목','금','토'];
+function formatFull(d) {
+  return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} (${KO_DOW[d.getDay()]})`;
+}
+
+function toKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function icsDate(d) {
+  return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function saveState() {
+  localStorage.setItem('irTasks', JSON.stringify(tasks));
+  localStorage.setItem('irSessions', JSON.stringify(sessions));
+}
+
+// ── Init ──
+(function init() {
+  renderSessionChips();
+  // Restore last active session
+  if (sessions.length > 0) {
+    activeSession = 0;
+    document.getElementById('ddayInput').value = sessions[0].date;
+    generateSchedule();
+  }
+})();
+</script>
+</body>
+</html>
